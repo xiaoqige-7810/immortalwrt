@@ -231,8 +231,9 @@ int qca_ppe_vlan_setup(struct dsa_switch *ds)
 		regmap_write(priv->regmap, PPE_EG_VSI_TAG(i),
 			     PPE_EG_VSI_TAG_UNMODIFIED);
 
+	/* Traps and exceptions must reach the CPU with their original DSA tag. */
 	regmap_update_bits(priv->regmap, PPE_EG_BRIDGE_CONFIG,
-			   PPE_EG_L2_EDIT_EN, PPE_EG_L2_EDIT_EN);
+			   PPE_EG_L2_EDIT_EN, 0);
 
 	return 0;
 }
@@ -281,6 +282,8 @@ int qca_ppe_port_vlan_filtering(struct dsa_switch *ds, int port,
 		ppe_vlan_pvid_update(priv, entry);
 		ppe_vlan_members_update(priv, entry);
 	}
+
+	ppe_flow_port_untagged_sync(priv, port);
 
 	return 0;
 }
@@ -407,6 +410,7 @@ int qca_ppe_port_vlan_add(struct dsa_switch *ds, int port,
 	}
 
 	ppe_vlan_members_update(priv, entry);
+	ppe_flow_port_untagged_sync(priv, port);
 
 	return 0;
 
@@ -438,6 +442,7 @@ int qca_ppe_port_vlan_del(struct dsa_switch *ds, int port,
 		return 0;
 
 	ppe_vlan_port_remove(priv, entry, port);
+	ppe_flow_port_untagged_sync(priv, port);
 
 	return 0;
 }

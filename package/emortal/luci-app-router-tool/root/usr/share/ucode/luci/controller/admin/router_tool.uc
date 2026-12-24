@@ -3,7 +3,7 @@
 import { open, stat, readfile, glob } from 'fs';
 import { cursor } from 'uci';
 import { equal, section_values, value_valid } from '/usr/share/router-tool/snapshot.uc';
-import { synchronize } from '/usr/share/router-tool/auto.uc';
+import { synchronize, wan_addresses } from '/usr/share/router-tool/auto.uc';
 import { transaction } from '/usr/share/router-tool/transaction.uc';
 
 const upstream = require('luci.controller.admin.uci');
@@ -189,9 +189,7 @@ function routed_plan() {
 				return true;
 			}
 		};
-		const wan = can_access(sid, 'network', 'read') ? ubus.call('network.interface.wan', 'status', {}) : null;
-		const upstream4 = wan?.up && wan.proto == uci.get('network', 'wan', 'proto')
-			? map(wan['ipv4-address'] || [], address => `${address.address}/${address.mask}`) : [];
+		const upstream4 = can_access(sid, 'network', 'read') ? wan_addresses(uci, ubus) : {};
 		synchronize(uci, json(readfile('/usr/share/router-tool/auto.json')), upstream4);
 		http.prepare_content('application/json; charset=UTF-8');
 		http.write_json(transaction(uci, before).edits);
@@ -204,7 +202,7 @@ function routed_plan() {
 function invalid_wireless_plan(sid, pending) {
 	if (!length(pending) || !stat('/usr/share/schema/wireless.wifi-device.json'))
 		return;
-	const options = [ 'band', 'channel', 'htmode', 'auto_htmode', 'channels', 'channel_list', 'chanlist',
+	const options = [ 'band', 'channel', 'htmode', 'auto_htmode', 'channels',
 	                  'country', 'country3', 'acs_exclude_dfs', 'radio', 'disabled' ];
 	let touched = {};
 	for (let change in pending)
@@ -222,9 +220,7 @@ function invalid_wireless_plan(sid, pending) {
 		if (radio?.['.type'] != 'wifi-device' || radio.type != 'mac80211' || +radio.disabled ||
 		    !(radio.band in [ '2g', '5g', '6g' ]) || radio.chanbw || length(radio.hostapd_options))
 			continue;
-		let list = radio.channels ?? radio.channel_list ?? radio.chanlist;
-		if (type(list) != 'array')
-			list = list ? [list] : [];
+		let list = filter(split(radio.channels || '', / +/), entry => length(entry));
 		if (!length(list) || (radio.channel && radio.channel != 'auto' && +radio.channel))
 			continue;
 		let ifaces = filter(values(config), bss => bss['.type'] == 'wifi-iface' && !+bss.disabled &&
@@ -232,7 +228,7 @@ function invalid_wireless_plan(sid, pending) {
 		if (!length(ifaces) || length(filter(ifaces, bss => bss.mode != 'ap')))
 			continue;
 		let phy = live?.[name]?.phy;
-		let country = uc(radio.country ?? radio.country_code ?? '');
+		let country = uc(radio.country ?? '');
 		if (!phy || (country && country != radio_utils.wiphy_country(phy)))
 			continue;
 		let info = radio_utils.wiphy_info(phy);
