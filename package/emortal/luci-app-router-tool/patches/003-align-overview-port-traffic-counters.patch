@@ -33,13 +33,11 @@ Signed-off-by: ViKing <viking.yfy@qq.com>
  			if (psePower) {
 --- a/root/usr/share/ucode/luci/template/admin_status/overview-router-tool.ut
 +++ b/root/usr/share/ucode/luci/template/admin_status/overview-router-tool.ut
-@@ -62,8 +62,8 @@ function renderBadge(icon, title) {
-
- <script>
-     L.require('ui').then(function(ui) {
-         statusUI = ui;
--        ui.instantiateView('status/index');
-+        ui.instantiateView('status/index-router-tool');
-     });
+@@ -66,5 +66,5 @@
+ 	L.require('ui').then(function(ui) {
+ 		statusUI = ui;
+-		ui.instantiateView('status/index');
++		ui.instantiateView('status/index-router-tool');
+ 	});
  </script>
  
