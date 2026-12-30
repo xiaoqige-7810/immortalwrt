@@ -20,6 +20,17 @@ export function wiphy_band(info, band) {
 	return idx >= 0 ? info?.wiphy_bands?.[idx] : null;
 };
 
+export function set_wiphy_country(phy, country) {
+	let idx = readfile(`/sys/class/ieee80211/${phy}/index`);
+	if (idx == null)
+		return false;
+
+	return nl80211.request(nl80211.const.NL80211_CMD_REQ_SET_REG, 0, {
+		wiphy: +idx,
+		reg_alpha2: country
+	});
+};
+
 export function wiphy_country(phy) {
 	let args = {};
 	if (phy != null) {
@@ -47,6 +58,17 @@ function phy_index(phy) {
 function phy_order(phy) {
 	return +(readfile(phy_filename(phy, "device_index")) ??
 		phy_file(phy, "index"));
+}
+
+// Siblings can probe out of order. Use the physical index in both
+// discovery and setup, and only accept slots declared by the board.
+export function indexed_phy_path(phy, path, slots) {
+	let idx = trim(readfile(phy_filename(phy, "device_index")) ?? "");
+	if (!match(idx, /^(0|[1-9][0-9]*)$/))
+		return null;
+
+	let id = idx == "0" ? path : path + "+" + idx;
+	return index(slots, id) >= 0 ? id : null;
 }
 
 function phy_path_match(phy, path) {
@@ -232,9 +254,8 @@ export function resolve_radio(config, rename) {
 
 		let path = split(id, "+")[0];
 		if (index(slots, path + "+1") >= 0) {
-			let idx = id == path ? 0 : 1;
 			let phy = filter(phys, p => phy_path_match(p, path) &&
-				readfile(phy_filename(p, "device_index")) === ('' + idx + '\n'))[0];
+				indexed_phy_path(p, path, slots) == id)[0];
 			return { phy, radio };
 		}
 		return { phy: filter(phys, p => phy_path_match(p, id))[0], radio };
